@@ -226,7 +226,9 @@ Solidity callers should treat `eval` as untrusted: `staticcall` with a gas cap, 
 | Generator | `assets/tap-02/make_vectors.py` | Verified [spec] |
 | Chain comparison (BNB Smart Chain only) | `assets/tap-02/chain-verification.{json,md}` | Verified [spec] `TAP-02.md:187` |
 
-The vectors are constructed, not sent to a chain (`chainVerified: false`). Session 03 should run our encoder and simulator against `valid` and `illFormed`, and keep the X Layer fork tests as the chain check.
+The vectors are constructed, not sent to a chain (`chainVerified: false`).
+
+Since session 03 the file is vendored unchanged at `circuit/vectors/tap-02/vectors.json` (its SHA-256 is checked), and `circuit/test/tap02.test.ts` passes all of it: 5 valid circuits, 8 ill-formed netlists and the 5 packing edge cases. As the chain check on X Layer, `circuit/vectors/xlayer-chain.json` holds 153 `eval` results captured read-only from five real circuits (2 to 590 NAND, up to 9 outputs) at block 76,704,030, and `circuit/test/sim.test.ts` requires the simulator to reproduce each one.
 
 ---
 

@@ -19,6 +19,7 @@
     "test:fork": "node scripts/forge.mjs --fork test -vv",
     "test:all": "pnpm run test && pnpm run test:fork",
     "size:web": "pnpm --filter @ajochip/web build && node scripts/bundle-size.mjs",
-    "vectors": "pnpm --filter @ajochip/circuit vectors"
+    "vectors": "pnpm --filter @ajochip/circuit vectors",
+    "circuit:build": "pnpm --filter @ajochip/circuit build:netlist"
   }
 }

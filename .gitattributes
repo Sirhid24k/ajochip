@@ -1,0 +1,3 @@
+# Byte-exact files: test vectors and build output are hashed, so keep LF on every platform.
+circuit/vectors/** text eol=lf
+circuit/out/** text eol=lf

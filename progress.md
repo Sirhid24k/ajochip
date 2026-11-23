@@ -2,8 +2,8 @@
 
 Every Claude Code session reads this file first and updates it last. Keep it short and current: this file is the only memory between sessions.
 
-**Last updated:** 2026-11-23 (after session 02)
-**Next session:** 03 — NAND netlist toolchain
+**Last updated:** 2026-11-23 (after session 03)
+**Next session:** 04 — Tape out the payout circuit
 **Deadline:** 2026-12-07 23:59 UTC (provisional; aim to submit 2026-12-06)
 
 ## Sessions
@@ -12,7 +12,7 @@ Every Claude Code session reads this file first and updates it last. Keep it sho
 |---|---|---|---|---|
 | 01 | Scaffold and verify the TapeOut interface | Done | 2026-11-23 | Scaffold builds; `docs/TAPEOUT_INTERFACE.md` answers Q1–6; 9 fork tests pass, including a full tape-out → eval → DeWEB → TapeSend rehearsal on a fork |
 | 02 | Payout rule spec and reference model | Done | 2026-11-23 | `docs/CIRCUIT_SPEC.md`; `circuit/src/rule.ts` and `contracts/src/PayoutRule.sol` agree on all 256 inputs via `circuit/vectors/payout.json` |
-| 03 | NAND netlist toolchain | Not started | | |
+| 03 | NAND netlist toolchain | Done | 2026-11-23 | Builder, TAP-02 encoder/decoder, simulator; payout netlist = 16 NAND; passes all 256 rule vectors, the official TAP-02 vectors and 153 `eval` results captured from X Layer |
 | 04 | Tape out the payout circuit | Not started | | |
 | 05 | Circle contracts | Not started | | |
 | 06 | Contract hardening and mainnet deploy | Not started | | |
@@ -58,7 +58,10 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 | Rule vectors | `circuit/vectors/payout.json`, 256 cases, regenerate with `pnpm vectors` | committed |
 | AjoChip processor address | — | |
 | Payout circuit ID | — | |
-| Netlist hash | — | |
+| Payout netlist | 16 NAND, 112 bytes, 26 signals, nIn 8, nOut 2, nState 0; `circuit/out/payout.netlist.hex` and `payout.meta.json` (rebuild: `pnpm circuit:build`) | built and committed in session 03; not yet taped out |
+| Netlist hash | keccak256 `0xe0920b95c9c756e6dfb78a5e0be51b3dc630fb7a2fc3def2e093540edf5d7792`; sha256 `0x19061a1637d27bbd773916b417532a3018e513da7c6cd3f14eabd17da94cae22` | computed from the committed bytes; pinned by `circuit/test/artifact.test.ts` |
+| Tape-out cost estimate (16 NAND) | own processor: 0.11 BEM + 0.0013 OKB; on OrderGuard #272: 0.00356 OKB; on Tape Pool Policy #382: 0.00212 OKB; gas ≈ 0.00003 OKB extra | from fees read 2026-11-23; re-read on chain in session 04 |
+| eval gas estimate (16 NAND) | about 63,000 per call (2,400 per gate + call overhead) | estimate; measure on a fork in session 04 |
 | AjoCircleFactory | — | |
 | Treasury address | — | |
 | DeWEB name / tapekit.org URL | — | |
@@ -78,6 +81,10 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 - 2026-11-23: Output 0 = PAY, output 1 = USE_COLLATERAL. Every member, including the recipient, contributes every round; pot = n × C.
 - 2026-11-23: Rounds advance on payout, not on time. `dueAt` starts at start + T and becomes `max(dueAt, payoutTime) + T` after each payout.
 - 2026-11-23: `PayoutRule.sol` replaced the scaffold `Placeholder.sol`. Foundry may read `../circuit/vectors` (read-only `fs_permissions`).
+- 2026-11-23: Payout netlist: K = b0·b1·b2·b6·b7 shared (8 NAND); `notPay = NAND(K, b3)`; PAY = NOT notPay; USE_COLLATERAL = K·notPay·b4·b5. 16 NAND in total. Not proven minimal, but USE_COLLATERAL alone needs 15.
+- 2026-11-23: The toolchain decodes and simulates NAND, LATCH and REF (needed for the official vectors); the builder emits NAND only.
+- 2026-11-23: `circuit/out/` is committed (exception in `.gitignore`); `circuit/vectors/**` and `circuit/out/**` are forced to LF in `.gitattributes` because they are hashed. A test fails if the committed netlist differs from what the source builds.
+- 2026-11-23: The official TAP-02 vectors are vendored unchanged (CC0) at `circuit/vectors/tap-02/vectors.json`. `@noble/hashes` added to `circuit` for keccak256.
 
 ## Pending owner decisions
 
@@ -120,13 +127,16 @@ Proposals from session 02 (`docs/CIRCUIT_SPEC.md` §11). None affects the circui
 
 ## Handoff note for the next session
 
-Sessions 01 and 02 are done. For session 03 (NAND netlist toolchain):
+Sessions 01–03 are done. For session 04 (tape out the payout circuit):
 
-- The function to build is fixed in `docs/CIRCUIT_SPEC.md` §4–§5: `nIn = 8`, `nOut = 2`, NAND only, no LATCH. Inputs b0…b7 are netlist signals 2…9. The last two records must produce PAY, then USE_COLLATERAL.
-- The netlist bytes and well-formedness rules are in `docs/TAPEOUT_INTERFACE.md` §3 (header-less; NAND record `00 a:u24 b:u24`, big-endian; backward references only).
-- Check the built netlist in the simulator against all 256 cases of `circuit/vectors/payout.json` (`output` is the exact byte `eval` must return), and run the encoder and simulator against the official TAP-02 vectors (`TapeOutProtocol/TAPs`, `assets/tap-02/vectors.json`; not vendored yet).
-- `circuit/src/rule.ts` exports `decide`, `encodeFlags`, `decodeFlags`, `outputByte`, `hexByte`; `circuit/src/vectors.ts` exports `buildVectors`. Scripts run with `node --experimental-strip-types` (Node 22.17), so relative imports inside `circuit/` use the `.ts` extension.
-- Fewer NANDs means cheaper `eval` (about 2,400 gas each) and fewer transistors to mint; the mint fee is per call, not per gate.
-- No mainnet transactions in session 03.
+- **What to tape out:** the bytes in `circuit/out/payout.netlist.hex` with `nIn = 8`, `nOut = 2` (`circuit/out/payout.meta.json`). 16 NAND records, so 16 NAND transistors (token id 0) are burned; no LATCH. After tape-out `circuitInfo(id)` must return `(8, 2, 0, 16)`, `netlist(id)` must equal the file byte for byte, and keccak256 of it must be `0xe0920b95…7792`.
+- **Fork test to write:** for all 256 inputs, the real circuit's `eval(id, abi.encodePacked(uint8(bits)))` equals `PayoutRule.expectedOutput(bits)` (one byte: 0x00 HOLD, 0x01 PAY, 0x02 USE_COLLATERAL). `circuit/vectors/payout.json` has the same cases.
+- **Flow, already rehearsed on a fork** (`contracts/test/fork/TapeOutFlow.t.sol`, `docs/TAPEOUT_INTERFACE.md` §2): `BEM.approve` → `factory.createCPU` → `BEM.approve` → `transistors.mint(0, 16)` → `circuits.tapeout{value: TAPEOUT_FEE()}`. Read every fee from the chain; take the circuit id from the return value or receipt (`nextId()` is the last id, not the next).
+- **Cost and tokens the owner needs:**
+  - Own processor: **0.11 BEM** (0.1 create + 0.01 for one mint call) **+ 0.0013 OKB** + about 0.00003 OKB gas. BEM source on X Layer is still unknown (open issue).
+  - Existing OKB-priced processor, no BEM: about **0.0036 OKB** on OrderGuard (#272) or **0.0021 OKB** on Tape Pool Policy (#382). This mint path is not yet exercised by our tests: rehearse it on a fork first.
+  - If the DeWEB container is opened in the same session: + 0.08 OKB.
+- **Blocked on the owner:** deploy wallet in `.env`, funded; BEM or the decision to use an existing processor. Without these, session 04 stops after the fork rehearsal.
+- Run `pnpm test:fork` first: the factory is upgradeable and fees can change.
 
-Commands: `pnpm build`, `pnpm test` (offline), `pnpm test:fork` (X Layer fork), `pnpm test:all`, `pnpm vectors`, `pnpm size:web`.
+Commands: `pnpm build`, `pnpm test` (offline), `pnpm test:fork` (X Layer fork), `pnpm test:all`, `pnpm circuit:build`, `pnpm vectors`, `pnpm size:web`.

@@ -1,0 +1,30 @@
+{
+  "name": "ajochip-payout",
+  "spec": "docs/CIRCUIT_SPEC.md",
+  "format": "TAP-02 netlist (docs/TAPEOUT_INTERFACE.md §3)",
+  "nIn": 8,
+  "nOut": 2,
+  "nState": 0,
+  "gateCount": 16,
+  "nandCount": 16,
+  "latchCount": 0,
+  "signals": 26,
+  "bytes": 112,
+  "inputs": [
+    "ACTIVE",
+    "SLOT_MATCH",
+    "NOT_PAID",
+    "ALL_PAID",
+    "GRACE_OVER",
+    "SHORTFALL_COVERED",
+    "COLLATERAL_OK",
+    "NOT_DEFAULTER"
+  ],
+  "outputs": [
+    "PAY",
+    "USE_COLLATERAL"
+  ],
+  "keccak256": "0xe0920b95c9c756e6dfb78a5e0be51b3dc630fb7a2fc3def2e093540edf5d7792",
+  "sha256": "0x19061a1637d27bbd773916b417532a3018e513da7c6cd3f14eabd17da94cae22",
+  "netlistFile": "payout.netlist.hex"
+}

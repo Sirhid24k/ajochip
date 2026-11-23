@@ -6,6 +6,8 @@ node_modules/
 # build output
 dist/
 out/
+# the payout netlist is committed build output
+!circuit/out/
 cache/
 broadcast/
 *.tsbuildinfo

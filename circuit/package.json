@@ -9,9 +9,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "vectors": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/gen-vectors.ts"
+    "vectors": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/gen-vectors.ts",
+    "build:netlist": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/build-netlist.ts",
+    "capture:chain": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/capture-chain-vectors.ts"
   },
   "devDependencies": {
+    "@noble/hashes": "^2.4.0",
     "@types/node": "^26.6.6",
     "typescript": "^7.0.2",
     "vitest": "^5.1.1"
