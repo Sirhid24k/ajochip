@@ -1,0 +1,23 @@
+{
+  "name": "ajochip",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Rotating savings circles whose payout rule is a public TapeOut circuit on X Layer",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm run build:circuit && pnpm run build:web && pnpm run build:contracts",
+    "build:circuit": "pnpm --filter @ajochip/circuit build",
+    "build:web": "pnpm --filter @ajochip/web build",
+    "build:contracts": "node scripts/forge.mjs build",
+    "test": "pnpm run test:circuit && pnpm run test:web && pnpm run test:contracts",
+    "test:circuit": "pnpm --filter @ajochip/circuit test",
+    "test:web": "pnpm --filter @ajochip/web test",
+    "test:contracts": "node scripts/forge.mjs test",
+    "test:fork": "node scripts/forge.mjs --fork test -vv",
+    "test:all": "pnpm run test && pnpm run test:fork",
+    "size:web": "pnpm --filter @ajochip/web build && node scripts/bundle-size.mjs"
+  }
+}

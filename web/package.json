@@ -1,0 +1,23 @@
+{
+  "name": "@ajochip/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AjoChip static web app (DeWEB-ready: relative paths, hash routing, no off-chain assets)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "preact": "^11.2.0",
+    "viem": "^2.58.4"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1"
+  }
+}
