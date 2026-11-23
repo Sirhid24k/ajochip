@@ -2,8 +2,8 @@
 
 Every Claude Code session reads this file first and updates it last. Keep it short and current: this file is the only memory between sessions.
 
-**Last updated:** 2026-11-23 (after session 01)
-**Next session:** 02 — Payout rule spec and reference model
+**Last updated:** 2026-11-23 (after session 02)
+**Next session:** 03 — NAND netlist toolchain
 **Deadline:** 2026-12-07 23:59 UTC (provisional; aim to submit 2026-12-06)
 
 ## Sessions
@@ -11,7 +11,7 @@ Every Claude Code session reads this file first and updates it last. Keep it sho
 | # | Session | Status | Date | Notes |
 |---|---|---|---|---|
 | 01 | Scaffold and verify the TapeOut interface | Done | 2026-11-23 | Scaffold builds; `docs/TAPEOUT_INTERFACE.md` answers Q1–6; 9 fork tests pass, including a full tape-out → eval → DeWEB → TapeSend rehearsal on a fork |
-| 02 | Payout rule spec and reference model | Not started | | |
+| 02 | Payout rule spec and reference model | Done | 2026-11-23 | `docs/CIRCUIT_SPEC.md`; `circuit/src/rule.ts` and `contracts/src/PayoutRule.sol` agree on all 256 inputs via `circuit/vectors/payout.json` |
 | 03 | NAND netlist toolchain | Not started | | |
 | 04 | Tape out the payout circuit | Not started | | |
 | 05 | Circle contracts | Not started | | |
@@ -53,6 +53,9 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 | TapeSend hub | 0xe61A9C7213a6Aa616C246a2B569e555B417b25ee; `send` works on a fork, no fee | verified (TAP-10, live, fork). Implementation differs from the one `@tapekit/send` accepts |
 | `@tapekit/send`, `@tapekit/kernel` | not on npm; source in TapeOutProtocol/TapeKit `send/module`, `kernel` | verified (npm 404, 2026-11-23) |
 | Web bundle budget | ≤ 500,000 raw bytes total, ≤ 300,000 per file, ≤ 20 files (`pnpm size:web`) | set in session 01 |
+| Payout rule | PAY = b0·b1·b2·b3·b6·b7 (`(bits & 0xCF) == 0xCF`); USE_COLLATERAL = b0·b1·b2·¬b3·b4·b5·b6·b7 (`bits == 0xF7`); 4 PAY, 1 USE_COLLATERAL, 251 HOLD inputs | final (`docs/CIRCUIT_SPEC.md` §4) |
+| Circuit shape and bit order | nIn 8, nOut 2, NAND only; input byte `b0 \| b1<<1 \| … \| b7<<7`; output byte 0x00 HOLD, 0x01 PAY, 0x02 USE_COLLATERAL (PAY = second-to-last signal, USE_COLLATERAL = last) | final (`docs/CIRCUIT_SPEC.md` §5) |
+| Rule vectors | `circuit/vectors/payout.json`, 256 cases, regenerate with `pnpm vectors` | committed |
 | AjoChip processor address | — | |
 | Payout circuit ID | — | |
 | Netlist hash | — | |
@@ -69,10 +72,23 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 - 2026-11-23: TapeOut interfaces live in `contracts/src/interfaces/ITapeOut.sol`; fees are always read from the chain, never hard-coded.
 - 2026-11-23: Bundle budget is in raw bytes, because DeWEB stores files uncompressed. Cost is negligible (≈ 0.0024 OKB at the full budget); the budget protects load time.
 
+- 2026-11-23 (owner): `prompts/` stays in `.gitignore`; the session prompts are local only and are not committed.
+
+- 2026-11-23: The rule keeps the README's 8 input bits unchanged. Two definitions were sharpened: `SLOT_MATCH` = the claimed round is the current round (claim is callable by anyone and pays the slot's member); `NOT_DEFAULTER` = the recipient has paid the current round and has no uncured missed rounds.
+- 2026-11-23: Output 0 = PAY, output 1 = USE_COLLATERAL. Every member, including the recipient, contributes every round; pot = n × C.
+- 2026-11-23: Rounds advance on payout, not on time. `dueAt` starts at start + T and becomes `max(dueAt, payoutTime) + T` after each payout.
+- 2026-11-23: `PayoutRule.sol` replaced the scaffold `Placeholder.sol`. Foundry may read `../circuit/vectors` (read-only `fs_permissions`).
+
 ## Pending owner decisions
 
-- Fee rate (proposal: 1% of each payout, hard cap 2%)
-- Collateral rule (proposal in session 02)
+Proposals from session 02 (`docs/CIRCUIT_SPEC.md` §11). None affects the circuit; all are needed by session 05.
+
+- **Fee rate:** 1% of each payout (`feeBps` = 100), hard cap 2%, fixed per circle at creation.
+- **Collateral:** slot k locks `C × max(1, min(m, n−1−k))`. `m` (cover rounds) is chosen by the admin, 1 to n−1. Proposed app default `m = 1` (real credit for early slots, one missed contribution per member covered); `m = n−1` is full cover (no default risk, but no credit either).
+- **Minimum one contribution of collateral for every slot, including the last:** proposed yes, so any single miss is covered.
+- **Dissolve failsafe:** if a round cannot be paid out for one extra cycle after the grace period, anyone can dissolve; the open round is refunded and paid-out members' collateral compensates the members not yet paid (§9). Proposed yes.
+- **Anyone may pay a contribution on a member's behalf:** proposed yes.
+- **Bounds:** n 2–20, contribution ≥ 1 USDT0, grace ≤ cycle length.
 - Own processor vs existing processor (session 04). Own: 0.11 BEM + 0.0013 OKB, our name and number. Existing (e.g. OrderGuard): about 0.005 OKB, no BEM, but another team's processor name and number in our `.tape` name.
 - How members receive notices (session 09): TapeSend delivers to circuit containers, not wallets. See open issues.
 
@@ -86,8 +102,9 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 - **`eval` from Solidity** (session 05): `staticcall` with a gas cap, require exactly `abi.encode(bytes)` of 1 byte, fail closed. Measure the gas cap on a fork once the netlist exists.
 - **Web app on DeWEB** (session 07): relative paths, self-hosted assets, no off-chain fetches, RPC only via the wallet or `rpc.xlayer.tech` / `xlayerrpc.okx.com`.
 - **No official DeWEB publish CLI** (session 10): write our own script from the fork-tested calls (`putFile`, `appendChunk`, `setFallback`, `bind`).
+- **USDT0 transfer behaviour** (session 05): check on a fork that a transfer delivers the full amount; account in amounts received.
+- **Contract mechanics specified in `docs/CIRCUIT_SPEC.md`** that session 05 must implement: permissionless `claim(round)` paying the slot's member, late payment until payout, `cure`, draw of exactly C per defaulter, `dissolve` settlement, leave/cancel before start.
 - Not exercised by our tests: `step`, the OKB-priced mint path, `setOperator`, `inboxPage` / `Sent` log reads, the `TapedOut` event. Listed in the interface doc §7.
-- `prompts/` is in `.gitignore` (it was there before session 01), so the session prompts are not committed, although the README lists them in the repo layout. Owner to confirm.
 - Foundry was installed to `~/.foundry/bin` but is not on PATH; the pnpm scripts find it there.
 
 ## Human TODOs (only Sirhid can do these)
@@ -103,12 +120,13 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 
 ## Handoff note for the next session
 
-Session 01 is done. Read `docs/TAPEOUT_INTERFACE.md` first: §3 (netlist bytes and bit order) and §3.2 (one input byte `b0 | b1<<1 | … | b7<<7`, one output byte with output 0 in bit 0) are what the rule spec must match.
+Sessions 01 and 02 are done. For session 03 (NAND netlist toolchain):
 
-For session 02:
-- Write `docs/CIRCUIT_SPEC.md` and the TypeScript reference model in `circuit/src/` (Vitest is set up; `circuit/test/scaffold.test.ts` is a placeholder to replace).
-- Fix the output order (which of PAY / USE_COLLATERAL is output 0) and state it in the spec; the circuit's outputs are the last `nOut` signals in index order.
-- Keep the rule NAND-only and combinational (`nState = 0`), so the contract can use `eval`.
-- USDT0 has 6 decimals.
+- The function to build is fixed in `docs/CIRCUIT_SPEC.md` §4–§5: `nIn = 8`, `nOut = 2`, NAND only, no LATCH. Inputs b0…b7 are netlist signals 2…9. The last two records must produce PAY, then USE_COLLATERAL.
+- The netlist bytes and well-formedness rules are in `docs/TAPEOUT_INTERFACE.md` §3 (header-less; NAND record `00 a:u24 b:u24`, big-endian; backward references only).
+- Check the built netlist in the simulator against all 256 cases of `circuit/vectors/payout.json` (`output` is the exact byte `eval` must return), and run the encoder and simulator against the official TAP-02 vectors (`TapeOutProtocol/TAPs`, `assets/tap-02/vectors.json`; not vendored yet).
+- `circuit/src/rule.ts` exports `decide`, `encodeFlags`, `decodeFlags`, `outputByte`, `hexByte`; `circuit/src/vectors.ts` exports `buildVectors`. Scripts run with `node --experimental-strip-types` (Node 22.17), so relative imports inside `circuit/` use the `.ts` extension.
+- Fewer NANDs means cheaper `eval` (about 2,400 gas each) and fewer transistors to mint; the mint fee is per call, not per gate.
+- No mainnet transactions in session 03.
 
-Commands: `pnpm build`, `pnpm test` (offline), `pnpm test:fork` (X Layer fork), `pnpm test:all`, `pnpm size:web`.
+Commands: `pnpm build`, `pnpm test` (offline), `pnpm test:fork` (X Layer fork), `pnpm test:all`, `pnpm vectors`, `pnpm size:web`.
