@@ -60,7 +60,8 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 | Payout circuit ID | — | |
 | Payout netlist | 16 NAND, 112 bytes, 26 signals, nIn 8, nOut 2, nState 0; `circuit/out/payout.netlist.hex` and `payout.meta.json` (rebuild: `pnpm circuit:build`) | built and committed in session 03; not yet taped out |
 | Netlist hash | keccak256 `0xe0920b95c9c756e6dfb78a5e0be51b3dc630fb7a2fc3def2e093540edf5d7792`; sha256 `0x19061a1637d27bbd773916b417532a3018e513da7c6cd3f14eabd17da94cae22` | computed from the committed bytes; pinned by `circuit/test/artifact.test.ts` |
-| Tape-out cost estimate (16 NAND) | own processor: 0.11 BEM + 0.0013 OKB; on OrderGuard #272: 0.00356 OKB; on Tape Pool Policy #382: 0.00212 OKB; gas ≈ 0.00003 OKB extra | from fees read 2026-11-23; re-read on chain in session 04 |
+| Tape-out cost estimate (16 NAND) | on OrderGuard #272: 0.00356 OKB (16 × 0.0001 mint + 0.00066 mint fee + 0.0013 tape-out); on Tape Pool Policy #382: 0.00212 OKB; gas ≈ 0.00003 OKB extra. No BEM | prices read live at block 76,704,604 (2026-11-23); re-read on chain in session 04 |
+| Processor for tape-out | An existing OKB-priced processor (owner decision). Candidates: **#272 `OrderGuard`** 0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355 (28 circuits, 9,003 transistors left; ours would be about #29 → `29.2.272.tape`) or #382 `Tape Pool Policy` 0xdc76f123838b5398A173D215a2c8338Ad189C9a8 (1 circuit, 9,956 left; ours would be #2 → `2.2.382.tape`). #0 `OnlyTestXLayer` is sold out (`supply cap`) | verified (live): `mintPrice`, `protocolFee`, `supplyCap`, `minted`; `mint(0, 16)` with the exact value simulates successfully from a third-party address on #272 and #382, and reverts `insufficient` with no value. Not yet rehearsed on a fork |
 | eval gas estimate (16 NAND) | about 63,000 per call (2,400 per gate + call overhead) | estimate; measure on a fork in session 04 |
 | AjoCircleFactory | — | |
 | Treasury address | — | |
@@ -85,6 +86,8 @@ Mark each value **verified** (and how) or **to verify**. Never use a "to verify"
 - 2026-11-23: The toolchain decodes and simulates NAND, LATCH and REF (needed for the official vectors); the builder emits NAND only.
 - 2026-11-23: `circuit/out/` is committed (exception in `.gitignore`); `circuit/vectors/**` and `circuit/out/**` are forced to LF in `.gitattributes` because they are hashed. A test fails if the committed netlist differs from what the source builds.
 - 2026-11-23: The official TAP-02 vectors are vendored unchanged (CC0) at `circuit/vectors/tap-02/vectors.json`. `@noble/hashes` added to `circuit` for keccak256.
+- 2026-11-23 (owner): Tape out on an **existing processor**, not our own. No BEM is needed, so the BEM-source question is closed.
+- 2026-12-01 (owner): **The front-end design uses the `/product-designer` skill.** Every session that builds or polishes UI (07, 08, 11) loads it with the Skill tool before writing any UI and takes layout, type, colour, spacing and motion from it. The DeWEB constraints still win: self-hosted fonts and assets, no CDN, inside the bundle budget. The same line is in the Ground rules of `prompts/07`, `08` and `11`.
 
 ## Pending owner decisions
 
@@ -96,12 +99,13 @@ Proposals from session 02 (`docs/CIRCUIT_SPEC.md` §11). None affects the circui
 - **Dissolve failsafe:** if a round cannot be paid out for one extra cycle after the grace period, anyone can dissolve; the open round is refunded and paid-out members' collateral compensates the members not yet paid (§9). Proposed yes.
 - **Anyone may pay a contribution on a member's behalf:** proposed yes.
 - **Bounds:** n 2–20, contribution ≥ 1 USDT0, grace ≤ cycle length.
-- Own processor vs existing processor (session 04). Own: 0.11 BEM + 0.0013 OKB, our name and number. Existing (e.g. OrderGuard): about 0.005 OKB, no BEM, but another team's processor name and number in our `.tape` name.
+- Which existing processor (session 04): recommendation **OrderGuard #272** — its circuits are held by several unrelated addresses (Fusebox's repo calls it "an existing processor" and tapes out on it as a guest), so it is a shared processor rather than one entry's own; `Tape Pool Policy` carries another entry's name. It costs about 0.0015 OKB more than #382. Who created OrderGuard is not known. Session 04 uses #272 unless the owner says otherwise.
 - How members receive notices (session 09): TapeSend delivers to circuit containers, not wallets. See open issues.
 
 ## Open issues / blockers
 
-- **BEM source unknown.** A new processor needs 0.11 BEM on X Layer; no source says where to buy it there. If it can't be obtained, session 04 uses an existing OKB-priced processor.
+- **Circuit id and `.tape` name are not known until tape-out** (session 04): others can tape out on a shared processor first, so the id is whatever `tapeout` returns. The processor's name (`OrderGuard`) is shown by TapeKit shells next to our site; it is not ours.
+- **OKB-priced mint path is unrehearsed** (session 04): `transistors.mint{value: 16 × mintPrice + protocolFee}(0, 16)` simulates fine with `eth_call`, but our fork tests only cover the BEM path. Add a fork rehearsal on the chosen processor before mainnet.
 - **TapeSend reaches containers, not wallets** (session 09). Members with only a wallet have no inbox. Leading option: AjoChip's circuit posts public notices to its own endpoint and the web app reads the hub and shows each member theirs. Alternative: a contract holds the circuit and sends on events (then DeWEB uploads need `setOperator`).
 - **`@tapekit/send` pins an old hub implementation** for X Layer and is not on npm (session 09): call the hub directly with viem, or vendor and patch the module.
 - **Upgradeable TapeOut contracts.** The factory and hub implementations have changed since the specs. Re-run `pnpm test:fork` before every mainnet step.
@@ -117,10 +121,9 @@ Proposals from session 02 (`docs/CIRCUIT_SPEC.md` §11). None affects the circui
 ## Human TODOs (only Sirhid can do these)
 
 - [ ] Join the hackathon Telegram (https://t.me/+-7ouB60aYig2MmM1) and confirm the final deadline
-- [ ] In the Telegram, ask where to get BEM on X Layer; get at least 0.2 BEM into the deploy wallet (0.11 needed) — or tell session 04 to use an existing processor instead
 - [ ] Create a dedicated deploy wallet; put its key in `.env` only (never in chat or git). Copy `.env.example` to `.env`
-- [ ] Fund the deploy wallet with about 0.15 OKB: 0.08 container fee + 0.0013 tape-out + gas for contract deploys and DeWEB (budget ≈ 0.01), with margin
-- [ ] Decide own processor vs existing processor (see Pending owner decisions) before session 04
+- [ ] Fund the deploy wallet with about 0.12 OKB: 0.08 container fee + about 0.004 mint and tape-out + about 0.003 DeWEB upload + gas for contract deploys, with margin. No BEM needed
+- [ ] Optional: say if you prefer Tape Pool Policy #382 over OrderGuard #272 for tape-out (default is #272)
 - [ ] Line up 3–5 pilot members with small USDT0 amounts (needed by session 11)
 - [ ] Record the demo video (≤ 3 min) — script comes from session 12
 - [ ] Submit the Google Form (https://forms.gle/EoDNbxQ65dev1wFd9) by Dec 6
@@ -131,12 +134,9 @@ Sessions 01–03 are done. For session 04 (tape out the payout circuit):
 
 - **What to tape out:** the bytes in `circuit/out/payout.netlist.hex` with `nIn = 8`, `nOut = 2` (`circuit/out/payout.meta.json`). 16 NAND records, so 16 NAND transistors (token id 0) are burned; no LATCH. After tape-out `circuitInfo(id)` must return `(8, 2, 0, 16)`, `netlist(id)` must equal the file byte for byte, and keccak256 of it must be `0xe0920b95…7792`.
 - **Fork test to write:** for all 256 inputs, the real circuit's `eval(id, abi.encodePacked(uint8(bits)))` equals `PayoutRule.expectedOutput(bits)` (one byte: 0x00 HOLD, 0x01 PAY, 0x02 USE_COLLATERAL). `circuit/vectors/payout.json` has the same cases.
-- **Flow, already rehearsed on a fork** (`contracts/test/fork/TapeOutFlow.t.sol`, `docs/TAPEOUT_INTERFACE.md` §2): `BEM.approve` → `factory.createCPU` → `BEM.approve` → `transistors.mint(0, 16)` → `circuits.tapeout{value: TAPEOUT_FEE()}`. Read every fee from the chain; take the circuit id from the return value or receipt (`nextId()` is the last id, not the next).
-- **Cost and tokens the owner needs:**
-  - Own processor: **0.11 BEM** (0.1 create + 0.01 for one mint call) **+ 0.0013 OKB** + about 0.00003 OKB gas. BEM source on X Layer is still unknown (open issue).
-  - Existing OKB-priced processor, no BEM: about **0.0036 OKB** on OrderGuard (#272) or **0.0021 OKB** on Tape Pool Policy (#382). This mint path is not yet exercised by our tests: rehearse it on a fork first.
-  - If the DeWEB container is opened in the same session: + 0.08 OKB.
-- **Blocked on the owner:** deploy wallet in `.env`, funded; BEM or the decision to use an existing processor. Without these, session 04 stops after the fork rehearsal.
+- **Flow (owner chose an existing processor, default OrderGuard #272):** `t = circuits.transistors()` → `t.mint{value: 16 × t.mintPrice() + t.protocolFee()}(0, 16)` → `circuits.tapeout{value: TAPEOUT_FEE()}(netlist, 8, 2)`. No `createCPU`, no BEM, no approvals. Read every fee from the chain; take the circuit id from the return value or receipt (`nextId()` is the last id, not the next). The BEM path in `contracts/test/fork/TapeOutFlow.t.sol` shows `tapeout` and `eval`; the OKB mint is new, so rehearse this exact flow on a fork first.
+- **Cost:** about **0.0036 OKB** on OrderGuard (0.0016 mint + 0.00066 mint fee + 0.0013 tape-out) plus gas. + 0.08 OKB if the DeWEB container is opened in the same session.
+- **Blocked on the owner:** the deploy wallet key in `.env` and OKB in the wallet. Without these, session 04 stops after the fork rehearsal.
 - Run `pnpm test:fork` first: the factory is upgradeable and fees can change.
 
 Commands: `pnpm build`, `pnpm test` (offline), `pnpm test:fork` (X Layer fork), `pnpm test:all`, `pnpm circuit:build`, `pnpm vectors`, `pnpm size:web`.
