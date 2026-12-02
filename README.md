@@ -82,29 +82,6 @@ prompts/     One Claude Code prompt per build session
 progress.md  Build progress, key facts and handoff notes between sessions
 ```
 
-## Building with Claude Code
-
-The build is split into 12 sessions, one prompt each in `prompts/`. Each session starts with a fresh context window.
-
-1. Open a new Claude Code session in the repo root.
-2. Paste the next prompt (`prompts/01-...md`, then `02`, and so on), or tell Claude to "run prompts/NN-....md".
-3. Claude reads this README and `progress.md`, does that session's work, updates `progress.md` and commits.
-4. Check the session summary and do any **Human TODOs** it lists before starting the next session.
-
-| # | Session | Target date |
-|---|---|---|
-| 01 | Scaffold and verify the TapeOut interface | Nov 22–23 |
-| 02 | Payout rule spec and reference model | Nov 23–24 |
-| 03 | NAND netlist toolchain | Nov 24–25 |
-| 04 | Tape out the payout circuit | Nov 25–26 |
-| 05 | Circle contracts | Nov 26–27 |
-| 06 | Contract hardening and mainnet deploy | Nov 28 |
-| 07 | Web app I: create, join, circle page | Nov 28–29 |
-| 08 | Web app II: money flows and the rule check | Nov 29–30 |
-| 09 | TapeSend notifications | Nov 30 |
-| 10 | Publish to DeWEB | Dec 1–2 |
-| 11 | Real pilot circle and polish | Dec 3–4 |
-| 12 | Submission pack and demo script | Dec 5–6 |
 
 Current status: see [`progress.md`](./progress.md).
 
